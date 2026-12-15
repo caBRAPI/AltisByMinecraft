@@ -2,7 +2,7 @@
 
 All significant changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.1.1] - 2026-12-15
 
 ### Changed
 - Updated `br.com.cabrapi:sdk-java-kotlin` dependency from `1.0.1` to `1.1.0`.
