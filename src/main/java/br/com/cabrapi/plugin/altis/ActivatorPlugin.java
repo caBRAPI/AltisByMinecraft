@@ -199,7 +199,7 @@ public class ActivatorPlugin extends JavaPlugin {
      */
     private void initializeApi() {
 
-        CoreClient.Options options = new CoreClient.Options(CoreClient.Mode.PRIVATE)
+        CoreClient.Options options = new CoreClient.Options()
                 .apiKey(pluginConfig.getApiKey());
 
         api = new caBRAPI(options);
