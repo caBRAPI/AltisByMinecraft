@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
+import java.util.regex.Pattern;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -39,6 +40,9 @@ import br.com.cabrapi.sdk.model.payment.Payment;
  * @since 1.0.0
  */
 public class ActivationManager {
+
+    private static final Pattern PLAYER_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_]{3,16}$");
+    private static final int MAX_DISPATCH_QUANTITY = 100;
 
     private final ActivatorPlugin plugin;
     private final ProductService productService;
@@ -187,16 +191,19 @@ public class ActivationManager {
         for (Payment payment : pendingPayments) {
             String paymentId = payment.getId();
             if (paymentId == null || paymentId.isEmpty()) continue;
-            if (processedPayments.contains(paymentId)) continue;
 
             String playerName = null;
             if (payment.getMetadata() != null) {
                 Object nickObj = payment.getMetadata().get("nickname");
                 if (nickObj != null) {
-                    playerName = nickObj.toString();
+                    playerName = nickObj.toString().trim();
                 }
             }
             if (playerName == null || playerName.isEmpty()) continue;
+            if (!PLAYER_NAME_PATTERN.matcher(playerName).matches()) {
+                plugin.getPluginLogger().warning("Pagamento " + paymentId + " ignorado: nickname inválido ('" + playerName + "').");
+                continue;
+            }
 
             final String finalPlayerName = playerName;
 
@@ -213,21 +220,31 @@ public class ActivationManager {
             }
             if (!hasConsole) continue;
 
-            CountDownLatch dispatchLatch = new CountDownLatch(1);
+            if (!processedPayments.add(paymentId)) continue;
 
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                try {
-                    dispatchConsoleProducts(finalPlayerName, productDetails);
-                } finally {
-                    dispatchLatch.countDown();
+            final boolean[] dispatched = { false };
+            try {
+                CountDownLatch dispatchLatch = new CountDownLatch(1);
+
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    try {
+                        dispatched[0] = true;
+                        dispatchConsoleProducts(finalPlayerName, productDetails);
+                    } finally {
+                        dispatchLatch.countDown();
+                    }
+                });
+
+                dispatchLatch.await();
+            } catch (Exception e) {
+                if (!dispatched[0]) {
+                    processedPayments.remove(paymentId);
                 }
-            });
-
-            dispatchLatch.await();
+                throw e;
+            }
 
             boolean updated = paymentService.updatePaymentDelivered(paymentId, finalPlayerName, "");
 
-            processedPayments.add(paymentId);
             saveProcessedPayment(paymentId, finalPlayerName, "", productDetails, updated);
 
             if (updated) {
@@ -248,9 +265,11 @@ public class ActivationManager {
         String paymentId = payment.getId();
         if (paymentId == null || paymentId.isEmpty()) return false;
 
-        if (processedPayments.contains(paymentId)) return false;
-
         String playerName = player.getName();
+        if (playerName == null || !PLAYER_NAME_PATTERN.matcher(playerName).matches()) {
+            plugin.getPluginLogger().warning("Pagamento " + paymentId + " ignorado: nickname inválido ('" + playerName + "').");
+            return false;
+        }
         String playerUuid = player.getUniqueId().toString();
         List<Map<String, Object>> productDetails = buildProductDetails(payment, items);
 
@@ -271,21 +290,31 @@ public class ActivationManager {
             if (inventoryCheck.get()) return false;
         }
 
-        CountDownLatch dispatchLatch = new CountDownLatch(1);
+        if (!processedPayments.add(paymentId)) return false;
 
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            try {
-                dispatchProducts(player, playerName, productDetails);
-            } finally {
-                dispatchLatch.countDown();
+        final boolean[] dispatched = { false };
+        try {
+            CountDownLatch dispatchLatch = new CountDownLatch(1);
+
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                try {
+                    dispatched[0] = true;
+                    dispatchProducts(player, playerName, productDetails);
+                } finally {
+                    dispatchLatch.countDown();
+                }
+            });
+
+            dispatchLatch.await();
+        } catch (Exception e) {
+            if (!dispatched[0]) {
+                processedPayments.remove(paymentId);
             }
-        });
-
-        dispatchLatch.await();
+            throw e;
+        }
 
         boolean updated = paymentService.updatePaymentDelivered(paymentId, playerName, playerUuid);
 
-        processedPayments.add(paymentId);
         saveProcessedPayment(paymentId, playerName, playerUuid, productDetails, updated);
 
         if (updated) {
@@ -366,16 +395,31 @@ public class ActivationManager {
         return false;
     }
 
+    private int sanitizeQuantity(Object qtyObj) {
+        int quantity = 1;
+        if (qtyObj instanceof Number) {
+            quantity = ((Number) qtyObj).intValue();
+        }
+        if (quantity < 1) {
+            return 1;
+        }
+        if (quantity > MAX_DISPATCH_QUANTITY) {
+            plugin.getPluginLogger().warning("Quantidade " + quantity + " excede o limite máximo (" + MAX_DISPATCH_QUANTITY + "); limitando execução.");
+            return MAX_DISPATCH_QUANTITY;
+        }
+        return quantity;
+    }
+
     private void dispatchProducts(Player player, String playerName, List<Map<String, Object>> products) {
+        if (playerName == null || !PLAYER_NAME_PATTERN.matcher(playerName).matches()) {
+            plugin.getPluginLogger().warning("Dispatch cancelado: nickname inválido ('" + playerName + "').");
+            return;
+        }
         CommandSender console = Bukkit.getConsoleSender();
 
         for (Map<String, Object> product : products) {
             String productName = product.getOrDefault("name", "Unknown").toString();
-            int quantity = 1;
-            Object qtyObj = product.get("quantity");
-            if (qtyObj instanceof Number) {
-                quantity = ((Number) qtyObj).intValue();
-            }
+            int quantity = sanitizeQuantity(product.get("quantity"));
 
             String runMode = productService.getProductRunMode(product);
             List<String> commands = productService.getProductCommands(product);
@@ -413,15 +457,15 @@ public class ActivationManager {
     }
 
     private void dispatchConsoleProducts(String playerName, List<Map<String, Object>> products) {
+        if (playerName == null || !PLAYER_NAME_PATTERN.matcher(playerName).matches()) {
+            plugin.getPluginLogger().warning("Dispatch de console cancelado: nickname inválido ('" + playerName + "').");
+            return;
+        }
         CommandSender console = Bukkit.getConsoleSender();
 
         for (Map<String, Object> product : products) {
             String productName = product.getOrDefault("name", "Unknown").toString();
-            int quantity = 1;
-            Object qtyObj = product.get("quantity");
-            if (qtyObj instanceof Number) {
-                quantity = ((Number) qtyObj).intValue();
-            }
+            int quantity = sanitizeQuantity(product.get("quantity"));
 
             String runMode = productService.getProductRunMode(product);
             if (!"console".equals(runMode)) continue;
