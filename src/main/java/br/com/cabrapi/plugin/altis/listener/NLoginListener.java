@@ -3,6 +3,7 @@ package br.com.cabrapi.plugin.altis.listener;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import com.nickuc.login.api.nLoginAPI;
 import com.nickuc.login.api.event.bukkit.auth.LoginEvent;
 
 import br.com.cabrapi.plugin.altis.ActivatorPlugin;
@@ -44,6 +45,21 @@ public class NLoginListener implements Listener {
         plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageNloginEventReceived()
                 .replace("{player}", event.getPlayer().getName()));
         plugin.getActivationManager().processPlayer(event.getPlayer());
+    }
+
+    /**
+     * Verifica se o jogador já concluiu a autenticação no nLogin.
+     *
+     * @param playerName Nome do jogador.
+     * @return {@code true} se o jogador estiver autenticado no nLogin.
+     */
+    public static boolean isAuthenticated(String playerName) {
+        try {
+            nLoginAPI api = nLoginAPI.getApi();
+            return api != null && api.isAvailable() && api.isAuthenticated(playerName);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /**

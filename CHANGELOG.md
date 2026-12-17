@@ -5,6 +5,7 @@ All significant changes to this project will be documented in this file.
 ## [1.1.3] - 2026-12-17
 
 ### Fixed
+- Verified `nLogin` authentication (`nLoginAPI.getApi().isAuthenticated(playerName)`) before delivering non-console payments to online players during periodic checks, preventing delivery before `/login` while keeping full compatibility when `nLogin` is not installed.
 - Delivered pending non-console payments to already-online players during periodic checks (`ActivationManager.processPendingConsolePayments`) without requiring them to relog or adding extra API calls.
 
 ### Security

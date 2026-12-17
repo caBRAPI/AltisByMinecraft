@@ -21,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import br.com.cabrapi.plugin.altis.ActivatorPlugin;
+import br.com.cabrapi.plugin.altis.listener.NLoginListener;
 import br.com.cabrapi.plugin.altis.services.PaymentService;
 import br.com.cabrapi.plugin.altis.services.PaymentService.FilterResult;
 import br.com.cabrapi.plugin.altis.services.ProductService;
@@ -125,6 +126,13 @@ public class ActivationManager {
         }
     }
 
+    private boolean isPlayerAuthenticated(Player player) {
+        if (Bukkit.getPluginManager().getPlugin("nLogin") == null) {
+            return true;
+        }
+        return NLoginListener.isAuthenticated(player.getName());
+    }
+
     public void processPlayer(Player player) {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -220,7 +228,7 @@ public class ActivationManager {
             }
             if (!hasConsole) {
                 Player onlinePlayer = Bukkit.getPlayerExact(finalPlayerName);
-                if (onlinePlayer != null && onlinePlayer.isOnline()) {
+                if (onlinePlayer != null && onlinePlayer.isOnline() && isPlayerAuthenticated(onlinePlayer)) {
                     if (activatePayment(onlinePlayer, payment, items)) {
                         String msg = plugin.getPluginConfig().prefixed(plugin.getPluginConfig().getMessageActivationSuccess()
                                 .replace("{count}", "1")
