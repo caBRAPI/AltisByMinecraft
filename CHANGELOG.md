@@ -2,13 +2,13 @@
 
 All significant changes to this project will be documented in this file.
 
-## [Unreleased]
-
-### Security
-- Validated player nicknames against `^[a-zA-Z0-9_]{3,16}$` and capped dispatched product quantities (`MAX_DISPATCH_QUANTITY = 100`) in `ActivationManager`.
+## [1.1.3] - 2026-12-17
 
 ### Fixed
 - Delivered pending non-console payments to already-online players during periodic checks (`ActivationManager.processPendingConsolePayments`) without requiring them to relog or adding extra API calls.
+
+### Security
+- Validated player nicknames against `^[a-zA-Z0-9_]{3,16}$` and capped dispatched product quantities (`MAX_DISPATCH_QUANTITY = 100`) in `ActivationManager`.
 - Atomically reserved payment IDs in `processedPayments` before dispatching commands in `ActivationManager` (rolling back if dispatch fails before execution) to prevent duplicate delivery races.
 
 ## [1.1.1] - 2026-12-15
