@@ -218,7 +218,23 @@ public class ActivationManager {
                     break;
                 }
             }
-            if (!hasConsole) continue;
+            if (!hasConsole) {
+                Player onlinePlayer = Bukkit.getPlayerExact(finalPlayerName);
+                if (onlinePlayer != null && onlinePlayer.isOnline()) {
+                    if (activatePayment(onlinePlayer, payment, items)) {
+                        String msg = plugin.getPluginConfig().prefixed(plugin.getPluginConfig().getMessageActivationSuccess()
+                                .replace("{count}", "1")
+                                .replace("{total}", "1"));
+                        Bukkit.getScheduler().runTask(plugin, () ->
+                                onlinePlayer.sendMessage(ColorUtil.colorize(msg)));
+                        plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageActivationLog()
+                                .replace("{count}", "1")
+                                .replace("{total}", "1")
+                                .replace("{player}", finalPlayerName));
+                    }
+                }
+                continue;
+            }
 
             if (!processedPayments.add(paymentId)) continue;
 
