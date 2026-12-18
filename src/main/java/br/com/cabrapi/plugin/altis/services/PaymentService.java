@@ -84,14 +84,7 @@ public class PaymentService {
         }
 
         FilterPaymentsResponse filterResp = response.parse(FilterPaymentsResponse.class);
-        if (filterResp == null || !filterResp.isStatus()) {
-            if (nickname != null) {
-                plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageNoPendingPayments()
-                        .replace("{player}", nickname));
-            }
-            return null;
-        }
-        if (filterResp.getPayments() == null || filterResp.getPayments().isEmpty()) {
+        if (filterResp == null || filterResp.getPayments() == null || filterResp.getPayments().isEmpty()) {
             if (nickname != null) {
                 plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageNoPendingPayments()
                         .replace("{player}", nickname));
