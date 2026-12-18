@@ -174,11 +174,6 @@ public class ActivationManager {
 
         if (activatedCount > 0) {
             int total = pendingPayments.size();
-            String msg = plugin.getPluginConfig().prefixed(plugin.getPluginConfig().getMessageActivationSuccess()
-                    .replace("{count}", String.valueOf(activatedCount))
-                    .replace("{total}", String.valueOf(total)));
-            Bukkit.getScheduler().runTask(plugin, () ->
-                    player.sendMessage(ColorUtil.colorize(msg)));
             plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageActivationLog()
                     .replace("{count}", String.valueOf(activatedCount))
                     .replace("{total}", String.valueOf(total))
@@ -230,11 +225,6 @@ public class ActivationManager {
                 Player onlinePlayer = Bukkit.getPlayerExact(finalPlayerName);
                 if (onlinePlayer != null && onlinePlayer.isOnline() && isPlayerAuthenticated(onlinePlayer)) {
                     if (activatePayment(onlinePlayer, payment, items)) {
-                        String msg = plugin.getPluginConfig().prefixed(plugin.getPluginConfig().getMessageActivationSuccess()
-                                .replace("{count}", "1")
-                                .replace("{total}", "1"));
-                        Bukkit.getScheduler().runTask(plugin, () ->
-                                onlinePlayer.sendMessage(ColorUtil.colorize(msg)));
                         plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageActivationLog()
                                 .replace("{count}", "1")
                                 .replace("{total}", "1")
