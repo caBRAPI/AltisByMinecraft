@@ -3,10 +3,10 @@ name: Build
 on:
   push:
     branches: [main]
+    tags:
+      - "v*"
   pull_request:
     branches: [main]
-  release:
-    types: [published]
 
 permissions:
   contents: write
@@ -41,8 +41,8 @@ jobs:
           path: target/*.jar
           if-no-files-found: error
 
-      - name: Upload JAR to GitHub Release
-        if: github.event_name == 'release'
+      - name: Create GitHub Release with JAR
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" target/cabrapi-spigot-*.jar --clobber
+        run: gh release create "${{ github.ref_name }}" target/cabrapi-spigot-*.jar --title "Altis ${{ github.ref_name }}" --generate-notes
