@@ -449,8 +449,6 @@ public class ActivationManager {
             List<String> commands = productService.getProductCommands(product);
             String productMessage = productService.getProductMessage(product);
 
-            CommandSender executor = "player".equals(runMode) ? player : console;
-
             if (commands != null) {
                 for (String cmd : commands) {
                     String resolved = cmd.replace("{player}", playerName)
@@ -459,14 +457,14 @@ public class ActivationManager {
                             .replace("{quantity}", String.valueOf(quantity));
 
                     for (int i = 0; i < quantity; i++) {
-                        Bukkit.dispatchCommand(executor, resolved);
+                        Bukkit.dispatchCommand(console, resolved);
                     }
 
                     plugin.getPluginLogger().info(plugin.getPluginConfig().getMessageCommandExecuted()
                             .replace("{command}", resolved)
                             .replace("{quantity}", String.valueOf(quantity))
                             .replace("{player}", playerName)
-                            .replace("{executor}", "player".equals(runMode) ? "jogador" : "console"));
+                            .replace("{executor}", "console"));
                 }
             }
 
