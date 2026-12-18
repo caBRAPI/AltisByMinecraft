@@ -44,6 +44,8 @@ public final class ColorUtil {
      * @return Texto formatado para utilização no Minecraft.
      */
     public static String colorize(String text) {
+        if (text == null) return "";
+        text = text.replace("\\u0026", "&").replace("\\n", "\n");
         text = translateGradients(text, false);
         text = translateHexColors(text, false);
         return ChatColor.translateAlternateColorCodes('&', text);
