@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -211,7 +212,15 @@ public class ActivationManager {
             final String finalPlayerName = playerName;
 
             List<Map<String, Object>> items = paymentItemsMap.get(paymentId);
-            List<Map<String, Object>> productDetails = buildProductDetails(payment, items);
+            List<Map<String, Object>> allProducts = buildProductDetails(payment, items);
+            if (allProducts.isEmpty()) continue;
+
+            boolean networkMode = plugin.getPluginConfig().isNetworkMode();
+            String serverId = plugin.getPluginConfig().getServerId();
+            Set<String> deliveredKeys = extractDeliveredKeys(payment);
+            List<Map<String, Object>> productDetails = networkMode
+                    ? filterProductsForServer(allProducts, serverId, deliveredKeys)
+                    : allProducts;
             if (productDetails.isEmpty()) continue;
 
             boolean hasConsole = false;
@@ -234,7 +243,8 @@ public class ActivationManager {
                 continue;
             }
 
-            if (!processedPayments.add(paymentId)) continue;
+            String processedKey = networkMode ? paymentId + ":" + serverId.toLowerCase() : paymentId;
+            if (!processedPayments.add(processedKey)) continue;
 
             final boolean[] dispatched = { false };
             try {
@@ -252,14 +262,25 @@ public class ActivationManager {
                 dispatchLatch.await();
             } catch (Exception e) {
                 if (!dispatched[0]) {
-                    processedPayments.remove(paymentId);
+                    processedPayments.remove(processedKey);
                 }
                 throw e;
             }
 
-            boolean updated = paymentService.updatePaymentDelivered(paymentId, finalPlayerName, "");
+            boolean updated;
+            if (networkMode) {
+                for (Map<String, Object> product : productDetails) {
+                    if ("console".equals(productService.getProductRunMode(product))) {
+                        deliveredKeys.add(productService.getDeliveryKeyForServer(product, serverId));
+                    }
+                }
+                boolean allDelivered = areAllProductsDelivered(allProducts, deliveredKeys);
+                updated = paymentService.updatePaymentDelivery(paymentId, finalPlayerName, "", deliveredKeys, allDelivered);
+            } else {
+                updated = paymentService.updatePaymentDelivered(paymentId, finalPlayerName, "");
+            }
 
-            saveProcessedPayment(paymentId, finalPlayerName, "", productDetails, updated);
+            saveProcessedPayment(processedKey, finalPlayerName, "", productDetails, updated);
 
             if (updated) {
                 webhookService.sendWebhookConsole(finalPlayerName, productDetails);
@@ -285,7 +306,16 @@ public class ActivationManager {
             return false;
         }
         String playerUuid = player.getUniqueId().toString();
-        List<Map<String, Object>> productDetails = buildProductDetails(payment, items);
+        List<Map<String, Object>> allProducts = buildProductDetails(payment, items);
+
+        if (allProducts.isEmpty()) return false;
+
+        boolean networkMode = plugin.getPluginConfig().isNetworkMode();
+        String serverId = plugin.getPluginConfig().getServerId();
+        Set<String> deliveredKeys = extractDeliveredKeys(payment);
+        List<Map<String, Object>> productDetails = networkMode
+                ? filterProductsForServer(allProducts, serverId, deliveredKeys)
+                : allProducts;
 
         if (productDetails.isEmpty()) return false;
 
@@ -304,7 +334,8 @@ public class ActivationManager {
             if (inventoryCheck.get()) return false;
         }
 
-        if (!processedPayments.add(paymentId)) return false;
+        String processedKey = networkMode ? paymentId + ":" + serverId.toLowerCase() : paymentId;
+        if (!processedPayments.add(processedKey)) return false;
 
         final boolean[] dispatched = { false };
         try {
@@ -322,14 +353,23 @@ public class ActivationManager {
             dispatchLatch.await();
         } catch (Exception e) {
             if (!dispatched[0]) {
-                processedPayments.remove(paymentId);
+                processedPayments.remove(processedKey);
             }
             throw e;
         }
 
-        boolean updated = paymentService.updatePaymentDelivered(paymentId, playerName, playerUuid);
+        boolean updated;
+        if (networkMode) {
+            for (Map<String, Object> product : productDetails) {
+                deliveredKeys.add(productService.getDeliveryKeyForServer(product, serverId));
+            }
+            boolean allDelivered = areAllProductsDelivered(allProducts, deliveredKeys);
+            updated = paymentService.updatePaymentDelivery(paymentId, playerName, playerUuid, deliveredKeys, allDelivered);
+        } else {
+            updated = paymentService.updatePaymentDelivered(paymentId, playerName, playerUuid);
+        }
 
-        saveProcessedPayment(paymentId, playerName, playerUuid, productDetails, updated);
+        saveProcessedPayment(processedKey, playerName, playerUuid, productDetails, updated);
 
         if (updated) {
             webhookService.sendWebhook(player, productDetails);
@@ -341,6 +381,42 @@ public class ActivationManager {
                         .replace("{paymentId}", paymentId)
                         .replace("{status}", "FALHA AO ATUALIZAR - PRODUTO JÁ ENTREGUE")));
         return false;
+    }
+
+    private Set<String> extractDeliveredKeys(Payment payment) {
+        Set<String> keys = new HashSet<>();
+        if (payment.getMetadata() == null) return keys;
+        Object raw = payment.getMetadata().get("deliveredItems");
+        if (raw instanceof List) {
+            for (Object item : (List<?>) raw) {
+                if (item != null) keys.add(item.toString());
+            }
+        }
+        return keys;
+    }
+
+    private List<Map<String, Object>> filterProductsForServer(List<Map<String, Object>> allProducts,
+                                                              String serverId, Set<String> deliveredKeys) {
+        List<Map<String, Object>> matching = new ArrayList<>();
+        for (Map<String, Object> product : allProducts) {
+            if (!productService.matchesServer(product, serverId)) continue;
+            String key = productService.getDeliveryKeyForServer(product, serverId);
+            if (!deliveredKeys.contains(key)) {
+                matching.add(product);
+            }
+        }
+        return matching;
+    }
+
+    private boolean areAllProductsDelivered(List<Map<String, Object>> allProducts, Set<String> deliveredKeys) {
+        for (Map<String, Object> product : allProducts) {
+            for (String requiredKey : productService.getRequiredDeliveryKeys(product)) {
+                if (!deliveredKeys.contains(requiredKey)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private List<Map<String, Object>> buildProductDetails(Payment payment, List<Map<String, Object>> items) {
@@ -390,9 +466,11 @@ public class ActivationManager {
 
     private boolean isInventoryFullAndRequired(Player player, List<Map<String, Object>> products) {
         int emptySlots = 0;
-        ItemStack[] contents = player.getInventory().getStorageContents();
-        for (ItemStack item : contents) {
-            if (item == null) emptySlots++;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack item = player.getInventory().getItem(slot);
+            if (item == null || item.getType().name().equals("AIR")) {
+                emptySlots++;
+            }
         }
 
         for (Map<String, Object> product : products) {

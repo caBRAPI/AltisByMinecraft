@@ -200,4 +200,104 @@ public class ProductService {
         if (slot > 36) return 36;
         return slot;
     }
+
+    /**
+     * Retorna os servidores de destino configurados em {@code metadata.minecraft.server}.
+     * <p>
+     * Aceita uma string (ex.: {@code "survival"}) ou uma lista de strings
+     * (ex.: {@code ["survival", "rankup"]}). Retorna lista vazia se omitido ou {@code "*"}.
+     *
+     * @param product Mapa com os dados do produto.
+     * @return Lista normalizada (lowercase) de servidores ou vazia para global.
+     */
+    public List<String> getProductServers(Map<String, Object> product) {
+        List<String> result = new ArrayList<>();
+        Object metaObj = product.get("metadata");
+        if (!(metaObj instanceof Map)) return result;
+
+        Object minecraftObj = ((Map<?, ?>) metaObj).get("minecraft");
+        if (!(minecraftObj instanceof Map)) return result;
+
+        Object serverObj = ((Map<?, ?>) minecraftObj).get("server");
+        if (serverObj == null) return result;
+
+        if (serverObj instanceof String) {
+            String s = ((String) serverObj).trim().toLowerCase();
+            if (!s.isEmpty() && !"*".equals(s)) {
+                result.add(s);
+            }
+        } else if (serverObj instanceof List) {
+            for (Object item : (List<?>) serverObj) {
+                if (item != null) {
+                    String s = item.toString().trim().toLowerCase();
+                    if ("*".equals(s)) {
+                        result.clear();
+                        return result;
+                    }
+                    if (!s.isEmpty() && !result.contains(s)) {
+                        result.add(s);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Verifica se o produto deve ser entregue no servidor informado.
+     *
+     * @param product Mapa com os dados do produto.
+     * @param serverId Identificador do servidor atual (vazio = servidor único).
+     * @return {@code true} caso o produto corresponda ao servidor.
+     */
+    public boolean matchesServer(Map<String, Object> product, String serverId) {
+        if (serverId == null || serverId.trim().isEmpty()) {
+            return true;
+        }
+        List<String> targets = getProductServers(product);
+        if (targets.isEmpty()) {
+            return true;
+        }
+        return targets.contains(serverId.trim().toLowerCase());
+    }
+
+    /**
+     * Retorna a chave única de entrega para um produto em determinado servidor.
+     *
+     * @param product Mapa com os dados do produto.
+     * @param serverId Identificador do servidor atual.
+     * @return Chave no formato {@code "<scope>:<productId>"}.
+     */
+    public String getDeliveryKeyForServer(Map<String, Object> product, String serverId) {
+        Object idObj = product.get("id");
+        String productId = idObj != null ? idObj.toString() : "unknown";
+        List<String> targets = getProductServers(product);
+        if (targets.isEmpty()) {
+            return "*:" + productId;
+        }
+        String normalized = serverId != null ? serverId.trim().toLowerCase() : "*";
+        return normalized + ":" + productId;
+    }
+
+    /**
+     * Retorna todas as chaves de entrega necessárias para considerar um produto
+     * totalmente entregue em toda a network.
+     *
+     * @param product Mapa com os dados do produto.
+     * @return Lista de chaves obrigatórias.
+     */
+    public List<String> getRequiredDeliveryKeys(Map<String, Object> product) {
+        List<String> keys = new ArrayList<>();
+        Object idObj = product.get("id");
+        String productId = idObj != null ? idObj.toString() : "unknown";
+        List<String> targets = getProductServers(product);
+        if (targets.isEmpty()) {
+            keys.add("*:" + productId);
+        } else {
+            for (String target : targets) {
+                keys.add(target + ":" + productId);
+            }
+        }
+        return keys;
+    }
 }

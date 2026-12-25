@@ -19,6 +19,10 @@ api-key: ""
 # Disponível no painel administrativo da caBRAPI.
 store-id: ""
 
+# Identificador deste servidor em networks (opcional, ex: "survival", "rankup").
+# Deixe vazio ("") para servidores únicos (comportamento padrão).
+server-id: ""
+
 # ========================================
 # Discord Webhook
 # ========================================

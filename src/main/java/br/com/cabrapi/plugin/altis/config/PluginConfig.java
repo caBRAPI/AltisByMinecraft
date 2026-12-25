@@ -42,6 +42,11 @@ public class PluginConfig {
     private String storeId;
 
     /**
+     * Identificador opcional deste servidor em networks (vazio = servidor único).
+     */
+    private String serverId;
+
+    /**
      * Indica se a verificação automática de atualizações está habilitada.
      */
     private boolean checkUpdate;
@@ -151,6 +156,8 @@ public class PluginConfig {
         configVersion = config.getInt("version", 1);
         apiKey = config.getString("api-key", "");
         storeId = config.getString("store-id", "");
+        String rawServerId = config.getString("server-id", "");
+        serverId = rawServerId != null ? rawServerId.trim() : "";
         checkUpdate = config.getBoolean("check-update", true);
         checkInterval = config.getDouble("check-interval", 5);
         debug = config.getBoolean("debug", false);
@@ -267,6 +274,24 @@ public class PluginConfig {
      */
     public String getStoreId() {
         return storeId;
+    }
+
+    /**
+     * Retorna o identificador opcional deste servidor em networks.
+     *
+     * @return Identificador do servidor ou string vazia para servidor único.
+     */
+    public String getServerId() {
+        return serverId;
+    }
+
+    /**
+     * Indica se o modo multi-servidor (network) está ativo.
+     *
+     * @return {@code true} caso {@code server-id} esteja preenchido.
+     */
+    public boolean isNetworkMode() {
+        return serverId != null && !serverId.isEmpty();
     }
 
     /**
