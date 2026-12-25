@@ -176,30 +176,40 @@ public class PaymentService {
      * @return {@code true} caso a atualização tenha sido bem-sucedida.
      */
     public boolean updatePaymentDelivered(String paymentId, String playerName, String playerUUID) {
+        return updatePaymentDelivery(paymentId, playerName, playerUUID, null, true);
+    }
+
+    /**
+     * Atualiza os metadados de entrega de um pagamento (suportando entrega parcial em networks).
+     *
+     * @param paymentId Identificador do pagamento.
+     * @param playerName Nome do jogador.
+     * @param playerUUID UUID do jogador.
+     * @param deliveredItems Conjunto de chaves de entrega já concluídas (opcional).
+     * @param markDelivered Se {@code true}, marca o pagamento como {@code DELIVERED}; senão mantém {@code PENDING}.
+     * @return {@code true} caso a atualização tenha sido bem-sucedida.
+     */
+    public boolean updatePaymentDelivery(String paymentId, String playerName, String playerUUID,
+                                         java.util.Collection<String> deliveredItems, boolean markDelivered) {
         try {
             Map<String, Object> existingMetadata = fetchPaymentMetadata(paymentId);
 
             UpdatePaymentRequest updateReq = new UpdatePaymentRequest();
-            updateReq.setShipment(PaymentShipmentStatus.DELIVERED);
+            updateReq.setShipment(markDelivered ? PaymentShipmentStatus.DELIVERED : PaymentShipmentStatus.PENDING);
 
-            if (existingMetadata != null) {
-                existingMetadata.put("activatedAt", new Date().toString());
-                existingMetadata.put("activatedBy", "plugin");
-                existingMetadata.put("playerName", playerName);
-                existingMetadata.put("playerUUID", playerUUID);
-                existingMetadata.put("deliveredAt", new Date().toInstant().toString());
-                existingMetadata.put("deliveredBy", "PLUGIN");
-                updateReq.setMetadata(existingMetadata);
-            } else {
-                Map<String, Object> metadata = new HashMap<>();
+            Map<String, Object> metadata = existingMetadata != null ? existingMetadata : new HashMap<>();
+            if (deliveredItems != null) {
+                metadata.put("deliveredItems", new ArrayList<>(deliveredItems));
+            }
+            if (markDelivered) {
                 metadata.put("activatedAt", new Date().toString());
                 metadata.put("activatedBy", "plugin");
                 metadata.put("playerName", playerName);
                 metadata.put("playerUUID", playerUUID);
                 metadata.put("deliveredAt", new Date().toInstant().toString());
                 metadata.put("deliveredBy", "PLUGIN");
-                updateReq.setMetadata(metadata);
             }
+            updateReq.setMetadata(metadata);
 
             HttpClient.HttpResponse updateResponse = api.payments().update(storeId, paymentId, updateReq);
 

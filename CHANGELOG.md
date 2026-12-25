@@ -2,6 +2,14 @@
 
 All significant changes to this project will be documented in this file.
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- **Optional multi-server network support (`server-id` in `config.yml`, `metadata.minecraft.server`)**: sub-servers can now set `server-id` (e.g. `"survival"`, `"rankup"`) and filter products by `metadata.minecraft.server` (string, list, or `"*"`/omitted for global). Tracks partial deliveries in `payment.metadata.deliveredItems` and only marks `DELIVERED` once all required servers have fulfilled their items. Leaving `server-id: ""` preserves 100% single-server compatibility.
+
+### Changed
+- **Full Minecraft 1.8.x–26.x compatibility (`ActivationManager.isInventoryFullAndRequired`)**: replaced `Inventory.getStorageContents()` (1.9+) with standard `Inventory.getItem(0..35)` slot iteration so inventory checks work cleanly on Spigot/Paper `1.8.x` through `1.21.x` and `26.x`.
+
 ## [1.1.4] - 2026-12-17
 
 ### Fixed
